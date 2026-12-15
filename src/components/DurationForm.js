@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { parseDuration } from '../utils';
 import { Button, ErrorText, Input } from './ui';
 
-// Formulario de descripción + horas + minutos. Lo usan Trabajo y Tiempo libre.
+// Formulario de descripción + horas + minutos. Lo usa Tiempo libre.
 export function DurationForm({ placeholder, onAdd }) {
   const [text, setText] = useState('');
   const [hours, setHours] = useState('');

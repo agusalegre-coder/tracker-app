@@ -13,6 +13,7 @@ export function EntryList({ entries, defaultText, emptyText, onDelete, renderExt
       <View style={styles.info}>
         <Text style={styles.text}>{entry.text || defaultText}</Text>
         <Text style={styles.detail}>
+          {entry.start ? `${entry.start} a ${entry.end} · ` : ''}
           {formatDuration(entry.seconds)}
           {renderExtra ? ` · ${renderExtra(entry)}` : ''}
         </Text>

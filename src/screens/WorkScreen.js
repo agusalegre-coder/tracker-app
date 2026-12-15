@@ -1,20 +1,30 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { DurationForm } from '../components/DurationForm';
+import { ClockCard } from '../components/ClockCard';
 import { EntryList } from '../components/EntryList';
-import { Timer } from '../components/Timer';
+import { ShiftForm } from '../components/ShiftForm';
 import { Button, Card, ErrorText, Input } from '../components/ui';
 import { colors } from '../theme';
-import { earnings, formatDuration, formatMoney, newId, parseMoney, sumSeconds } from '../utils';
+import {
+  earnings,
+  formatDuration,
+  formatMoney,
+  monthTitle,
+  newId,
+  parseMoney,
+  sumEarnings,
+  sumSeconds,
+} from '../utils';
 
-export function WorkScreen({ date, sessions, setSessions, rate, setRate, timer, setTimer }) {
+export function WorkScreen({ date, sessions, setSessions, rate, setRate, shift, setShift }) {
   const daySessions = sessions.filter((session) => session.date === date);
-  const total = daySessions.reduce((sum, session) => sum + earnings(session, rate), 0);
+  const month = date.slice(0, 7);
+  const monthSessions = sessions.filter((session) => session.date.startsWith(month));
 
-  // El cronómetro manda su propia fecha; la carga manual usa el día que estás mirando.
-  function addSession({ text, seconds, date: sessionDate = date }) {
-    const session = { id: newId(), date: sessionDate, text, seconds, rate: rate || null };
-    setSessions((previous) => [...previous, session]);
+  // "entry" trae entrada, salida y duración. Si no trae fecha (carga a mano),
+  // se guarda en el día que estás mirando.
+  function addSession(entry) {
+    setSessions((previous) => [...previous, { id: newId(), date, rate: rate || null, ...entry }]);
   }
 
   return (
@@ -26,17 +36,21 @@ export function WorkScreen({ date, sessions, setSessions, rate, setRate, timer, 
             <Text style={styles.label}>trabajado</Text>
           </View>
           <View style={styles.stat}>
-            <Text style={[styles.value, styles.money]}>{formatMoney(total)}</Text>
+            <Text style={[styles.value, styles.money]}>{formatMoney(sumEarnings(daySessions, rate))}</Text>
             <Text style={styles.label}>ganado</Text>
           </View>
         </View>
+        <Text style={styles.label}>
+          Total de {monthTitle(month)}: {formatDuration(sumSeconds(monthSessions))} ·{' '}
+          {formatMoney(sumEarnings(monthSessions, rate))}
+        </Text>
         <RateEditor rate={rate} setRate={setRate} />
       </Card>
 
-      <Timer timer={timer} setTimer={setTimer} onSave={addSession} />
+      <ClockCard shift={shift} setShift={setShift} onSave={addSession} />
 
-      <Card title="Cargar horas a mano">
-        <DurationForm placeholder="¿En qué trabajaste? (opcional)" onAdd={addSession} />
+      <Card title="Cargar horario a mano">
+        <ShiftForm onAdd={addSession} />
       </Card>
 
       <Card title="Registros">

@@ -1,15 +1,22 @@
-import { useState } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  AppState,
+  KeyboardAvoidingView,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { DateBar } from './src/components/DateBar';
-import { EMPTY_TIMER } from './src/components/Timer';
 import { FreeTimeScreen } from './src/screens/FreeTimeScreen';
 import { GoalsScreen } from './src/screens/GoalsScreen';
 import { WorkScreen } from './src/screens/WorkScreen';
 import { colors } from './src/theme';
 import { useStoredState } from './src/useStoredState';
-import { toDateKey } from './src/utils';
+import { dateSubtitle, migrateGoals, toDateKey } from './src/utils';
 
 const TABS = [
   { id: 'goals', icon: '🎯', label: 'Objetivos' },
@@ -22,15 +29,27 @@ export default function App() {
   // Estado que se pierde al cerrar la app: qué pestaña y qué día estás mirando.
   const [tab, setTab] = useState('goals');
   const [date, setDate] = useState(toDateKey(new Date()));
+  const [today, setToday] = useState(toDateKey(new Date()));
+
+  // Si volvés a la app al otro día, "hoy" se actualiza solo.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      const current = toDateKey(new Date());
+      if (state !== 'active' || current === today) return;
+      setToday(current);
+      setDate(current);
+    });
+    return () => subscription.remove();
+  }, [today]);
 
   // Estado que queda guardado en el celular.
-  const [goals, setGoals, goalsStatus] = useStoredState('goals', []);
+  const [goals, setGoals, goalsStatus] = useStoredState('goals', [], migrateGoals);
   const [sessions, setSessions, sessionsStatus] = useStoredState('sessions', []);
   const [freeTime, setFreeTime, freeStatus] = useStoredState('freeTime', []);
   const [rate, setRate, rateStatus] = useStoredState('hourlyRate', 0);
-  const [timer, setTimer, timerStatus] = useStoredState('timer', EMPTY_TIMER);
+  const [shift, setShift, shiftStatus] = useStoredState('shift', null);
 
-  const statuses = [goalsStatus, sessionsStatus, freeStatus, rateStatus, timerStatus];
+  const statuses = [goalsStatus, sessionsStatus, freeStatus, rateStatus, shiftStatus];
 
   function renderScreen() {
     if (statuses.includes('error')) {
@@ -44,7 +63,7 @@ export default function App() {
       return <Text style={styles.message}>Cargando…</Text>;
     }
     if (tab === 'goals') {
-      return <GoalsScreen date={date} goals={goals} setGoals={setGoals} />;
+      return <GoalsScreen key={today} today={today} goals={goals} setGoals={setGoals} />;
     }
     if (tab === 'work') {
       return (
@@ -54,8 +73,8 @@ export default function App() {
           setSessions={setSessions}
           rate={rate}
           setRate={setRate}
-          timer={timer}
-          setTimer={setTimer}
+          shift={shift}
+          setShift={setShift}
         />
       );
     }
@@ -67,7 +86,14 @@ export default function App() {
       <StatusBar style="dark" />
       <KeyboardAvoidingView behavior="padding" style={styles.app}>
         <SafeAreaView style={styles.app}>
-          <DateBar date={date} onChange={setDate} />
+          {tab === 'goals' ? (
+            <View style={styles.header}>
+              <Text style={styles.title}>Mis objetivos</Text>
+              <Text style={styles.subtitle}>Hoy, {dateSubtitle(today)}</Text>
+            </View>
+          ) : (
+            <DateBar date={date} onChange={setDate} />
+          )}
           <ScrollView
             key={tab}
             style={styles.app}
@@ -100,6 +126,9 @@ export default function App() {
 
 const styles = StyleSheet.create({
   app: { backgroundColor: colors.background, flex: 1 },
+  header: { alignItems: 'center', paddingVertical: 12 },
+  title: { color: colors.text, fontSize: 24, fontWeight: '800' },
+  subtitle: { color: colors.muted, fontSize: 14, marginTop: 2 },
   content: { gap: 14, padding: 16, paddingTop: 4 },
   message: { color: colors.muted, fontSize: 16, padding: 24, textAlign: 'center' },
   tabs: {

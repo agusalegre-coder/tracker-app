@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Un "hook" propio: funciona como useState, pero además guarda el valor en el celular.
+// "migrate" es opcional: convierte datos guardados por una versión anterior de la app.
 // status puede ser 'loading', 'ready' o 'error'.
-export function useStoredState(key, initialValue) {
+export function useStoredState(key, initialValue, migrate = (saved) => saved) {
   const [value, setValue] = useState(initialValue);
   const [status, setStatus] = useState('loading');
 
@@ -11,7 +12,7 @@ export function useStoredState(key, initialValue) {
   useEffect(() => {
     AsyncStorage.getItem(key)
       .then((text) => {
-        if (text !== null) setValue(JSON.parse(text));
+        if (text !== null) setValue(migrate(JSON.parse(text)));
         setStatus('ready');
       })
       .catch(() => setStatus('error'));
